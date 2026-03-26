@@ -1,0 +1,128 @@
+# ==============================================================================
+#  Smart Wheelchair 2 – .gitignore
+# ==============================================================================
+
+# ──────────────────── OS / IDE generated ──────────────────────────────────────
+.DS_Store
+.DS_Store?
+._*
+.Spotlight-V100
+.Trashes
+Thumbs.db
+ehthumbs.db
+Desktop.ini
+
+# JetBrains / Android Studio
+.idea/
+*.iml
+*.iws
+*.ipr
+out/
+.fleet/
+
+# VS Code
+.vscode/
+*.code-workspace
+
+# ──────────────────── Android / Gradle ────────────────────────────────────────
+# Build outputs
+**/build/
+**/build-*
+
+# Gradle wrapper cache & daemon
+.gradle/
+**/.gradle/
+
+# Local configuration (SDK path, signing keys, etc. – machine-specific)
+local.properties
+keystore.properties
+*.keystore
+*.jks
+
+# ProGuard / R8 mapping files (commit if you need stack-trace de-obfuscation)
+# proguard/
+# *.map
+
+# Android-specific
+*.apk
+*.aab
+*.aar
+*.dex
+*.class
+
+# Kotlin compile cache
+**/.kotlin/
+
+# Generated code
+**/generated/
+
+# Debug & error logs from builds
+build_error.txt
+*.log
+
+# ──────────────────── Python ───────────────────────────────────────────────────
+__pycache__/
+*.py[cod]
+*$py.class
+*.pyo
+*.pyd
+
+# Virtual environments
+.venv/
+venv/
+env/
+ENV/
+.env
+
+# Jupyter
+.ipynb_checkpoints/
+
+# Distribution / packaging
+dist/
+*.egg-info/
+*.egg
+build/        # already covered above
+
+# MyPy / coverage
+.mypy_cache/
+.dmypy.json
+.coverage
+htmlcov/
+
+# ──────────────────── Arduino / PlatformIO / ESP32 ────────────────────────────
+.pio/
+.pioenvs/
+.piolibdeps/
+.piodata/
+
+# Arduino build cache
+/tmp/
+
+# PlatformIO workspace
+*.suo
+
+# ──────────────────── TFLite / ML Models ──────────────────────────────────────
+# Keep *only* the production model in assets; ignore raw/intermediate files
+*.tflite.bak
+*.pb
+*.h5
+*.onnx
+*.pt
+
+# ──────────────────── Secrets & credentials ───────────────────────────────────
+*.env
+*.pem
+*.p12
+*.pfx
+secrets/
+credentials/
+
+# ──────────────────── Misc ────────────────────────────────────────────────────
+*.zip
+*.tar.gz
+*.bak
+*.tmp
+*.swp
+*~
+nohup.out
+.agents/

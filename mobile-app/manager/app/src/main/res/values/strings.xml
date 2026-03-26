@@ -1,0 +1,14 @@
+<resources>
+    <string name="app_name">WheelGuard</string>
+    <string name="monitoring_active">Monitoring Active</string>
+    <string name="monitoring_notification_title">WheelGuard Monitoring</string>
+    <string name="monitoring_notification_text">Monitoring wheelchair sensors in background</string>
+    <string name="notification_channel_monitoring">Monitoring Service</string>
+    <string name="notification_channel_alert">Emergency Alerts</string>
+    <string name="fall_detected">FALL DETECTED!</string>
+    <string name="emergency_alert_activated">Emergency alert activated</string>
+    <string name="im_ok">I\'M OK</string>
+    <string name="call_now">CALL NOW</string>
+    <string name="save_profile">Save Profile</string>
+    <string name="auto_call_message">Auto-calling emergency contact in %d seconds</string>
+</resources>
