@@ -40,7 +40,7 @@ object EmergencyActions {
                 append("Address: $address\n")
             }
             append("\n📍 Location: $locationUrl\n\n")
-            append("Please help immediately! - Sent by WheelGuard App")
+            append("Please help immediately! - Sent by ChairAid App")
         }
     }
 

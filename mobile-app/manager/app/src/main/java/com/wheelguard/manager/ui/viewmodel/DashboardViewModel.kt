@@ -13,8 +13,10 @@ import javax.inject.Inject
 
 data class DashboardUiState(
     val sensorData: SensorData = SensorData(),
+    val sensorHistory: List<SensorData> = emptyList(),
     val isConnected: Boolean = false,
-    val isMonitoring: Boolean = false
+    val isMonitoring: Boolean = false,
+    val statusMessage: String? = null   // One-shot snackbar message
 )
 
 @HiltViewModel
@@ -24,30 +26,48 @@ class DashboardViewModel @Inject constructor(
     private val serviceStateTracker: ServiceStateTracker
 ) : AndroidViewModel(application) {
 
+    companion object {
+        private const val MAX_HISTORY_SIZE = 120
+    }
+
     private val _uiState = MutableStateFlow(DashboardUiState())
     val uiState: StateFlow<DashboardUiState> = _uiState.asStateFlow()
 
     init {
-        // Observe Classic BT connection state
         bluetoothManager.connectionState
             .onEach { state ->
                 _uiState.update { it.copy(isConnected = state) }
             }
             .launchIn(viewModelScope)
 
-        // Observe sensor data
         bluetoothManager.sensorData
             .onEach { data ->
-                _uiState.update { it.copy(sensorData = data) }
+                _uiState.update { prevState ->
+                    val newHistory = (prevState.sensorHistory + data).takeLast(MAX_HISTORY_SIZE)
+                    prevState.copy(
+                        sensorData = data,
+                        sensorHistory = newHistory
+                    )
+                }
             }
             .launchIn(viewModelScope)
 
-        // Observe monitoring state from the tracker
+        // Show a snackbar when the ESP32 confirms TARE or CALIBRATE
+        bluetoothManager.statusMessages
+            .onEach { message ->
+                _uiState.update { it.copy(statusMessage = message) }
+            }
+            .launchIn(viewModelScope)
+
         serviceStateTracker.isMonitoringActive
             .onEach { isActive ->
                 _uiState.update { it.copy(isMonitoring = isActive) }
             }
             .launchIn(viewModelScope)
+    }
+
+    fun consumeStatusMessage() {
+        _uiState.update { it.copy(statusMessage = null) }
     }
 
     fun startMonitoring() {
@@ -56,5 +76,13 @@ class DashboardViewModel @Inject constructor(
 
     fun stopMonitoring() {
         MonitoringService.stopService(getApplication())
+    }
+
+    fun tare() {
+        bluetoothManager.sendCommand("TARE")
+    }
+
+    fun calibrate(weightGrams: Float) {
+        bluetoothManager.sendCommand("CAL:$weightGrams")
     }
 }

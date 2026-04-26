@@ -22,7 +22,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.wheelguard.manager.data.model.PatientProfile
-import com.wheelguard.manager.ui.theme.WheelGuardColors
+import com.wheelguard.manager.ui.theme.ChairAidColors
 import kotlinx.coroutines.flow.StateFlow
 
 @Composable
@@ -159,18 +159,18 @@ fun AlertScreen(
                             modifier = Modifier.padding(top = 4.dp)
                         )
                     }
-                    val isLightMode = MaterialTheme.colorScheme.background == WheelGuardColors.LightBackground
+                    val isLightMode = MaterialTheme.colorScheme.background == ChairAidColors.LightBackground
                     if (location != null) {
                         Text(
                             text = "Location acquired",
-                            color = if (isLightMode) WheelGuardColors.LightSuccess else WheelGuardColors.Success,
+                            color = if (isLightMode) ChairAidColors.LightSuccess else ChairAidColors.Success,
                             style = MaterialTheme.typography.labelSmall,
                             modifier = Modifier.padding(top = 8.dp)
                         )
                     } else {
                         Text(
                             text = "Acquiring location...",
-                            color = if (isLightMode) WheelGuardColors.LightWarning else WheelGuardColors.Warning,
+                            color = if (isLightMode) ChairAidColors.LightWarning else ChairAidColors.Warning,
                             style = MaterialTheme.typography.labelSmall,
                             modifier = Modifier.padding(top = 8.dp)
                         )

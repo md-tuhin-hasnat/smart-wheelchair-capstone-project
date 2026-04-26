@@ -20,7 +20,7 @@ import com.google.android.gms.location.Priority
 import com.google.android.gms.tasks.CancellationTokenSource
 import com.wheelguard.manager.data.local.AppDatabase
 import com.wheelguard.manager.data.model.PatientProfile
-import com.wheelguard.manager.ui.theme.WheelGuardTheme
+import com.wheelguard.manager.ui.theme.ChairAidTheme
 import dagger.hilt.android.AndroidEntryPoint
 import kotlinx.coroutines.*
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -75,7 +75,7 @@ class AlertActivity : ComponentActivity() {
         startAlarm()
 
         setContent {
-            WheelGuardTheme {
+            ChairAidTheme {
                 AlertScreen(
                     countdownSeconds = countdownSeconds,
                     patientProfile = patientProfile,

@@ -16,7 +16,8 @@ data class SettingsUiState(
     val isConnected: Boolean = false,
     val pairedDevices: List<BluetoothDevice> = emptyList(),
     val connectedDeviceName: String = "",
-    val themeMode: ThemeMode = ThemeMode.SYSTEM
+    val themeMode: ThemeMode = ThemeMode.SYSTEM,
+    val statusMessage: String? = null
 )
 
 @HiltViewModel
@@ -43,6 +44,12 @@ class SettingsViewModel @Inject constructor(
                 _uiState.update { it.copy(themeMode = mode) }
             }
             .launchIn(viewModelScope)
+
+        bluetoothManager.statusMessages
+            .onEach { message ->
+                _uiState.update { it.copy(statusMessage = message) }
+            }
+            .launchIn(viewModelScope)
             
         fetchPairedDevices()
     }
@@ -67,5 +74,17 @@ class SettingsViewModel @Inject constructor(
         viewModelScope.launch {
             themePrefs.setThemeMode(mode)
         }
+    }
+
+    fun tare() {
+        bluetoothManager.sendCommand("TARE")
+    }
+
+    fun calibrate(weightGrams: Float) {
+        bluetoothManager.sendCommand("CAL:$weightGrams")
+    }
+
+    fun consumeStatusMessage() {
+        _uiState.update { it.copy(statusMessage = null) }
     }
 }

@@ -15,7 +15,7 @@ import androidx.compose.ui.Modifier
 import androidx.core.content.ContextCompat
 import com.wheelguard.manager.service.MonitoringService
 import com.wheelguard.manager.ui.navigation.AppNavigation
-import com.wheelguard.manager.ui.theme.WheelGuardTheme
+import com.wheelguard.manager.ui.theme.ChairAidTheme
 import com.wheelguard.manager.data.repository.ThemePreferences
 import com.wheelguard.manager.data.repository.ThemeMode
 import dagger.hilt.android.AndroidEntryPoint
@@ -51,7 +51,7 @@ class MainActivity : ComponentActivity() {
                 ThemeMode.SYSTEM -> isSystemInDarkTheme()
             }
 
-            WheelGuardTheme(darkTheme = darkTheme) {
+            ChairAidTheme(darkTheme = darkTheme) {
                 Surface(modifier = Modifier.fillMaxSize()) {
                     AppNavigation()
                 }

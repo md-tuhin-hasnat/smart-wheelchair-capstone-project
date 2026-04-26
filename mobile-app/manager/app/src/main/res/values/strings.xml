@@ -1,7 +1,7 @@
 <resources>
-    <string name="app_name">WheelGuard</string>
+    <string name="app_name">ChairAid</string>
     <string name="monitoring_active">Monitoring Active</string>
-    <string name="monitoring_notification_title">WheelGuard Monitoring</string>
+    <string name="monitoring_notification_title">ChairAid Monitoring</string>
     <string name="monitoring_notification_text">Monitoring wheelchair sensors in background</string>
     <string name="notification_channel_monitoring">Monitoring Service</string>
     <string name="notification_channel_alert">Emergency Alerts</string>

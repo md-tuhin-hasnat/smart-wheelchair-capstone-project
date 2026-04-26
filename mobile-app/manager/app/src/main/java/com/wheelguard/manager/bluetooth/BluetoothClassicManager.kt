@@ -46,6 +46,12 @@ class BluetoothClassicManager @Inject constructor(
     private val _panicAlerts = MutableSharedFlow<Boolean>(extraBufferCapacity = 1)
     val panicAlerts: SharedFlow<Boolean> = _panicAlerts.asSharedFlow()
 
+    private val _statusMessages = MutableSharedFlow<String>(extraBufferCapacity = 4)
+    val statusMessages: SharedFlow<String> = _statusMessages.asSharedFlow()
+
+    private val _rawPayloads = MutableSharedFlow<String>(replay = 5, extraBufferCapacity = 10)
+    val rawPayloads: SharedFlow<String> = _rawPayloads.asSharedFlow()
+
     init {
         scope.launch {
             _connectionState.emit(false)
@@ -124,6 +130,7 @@ class BluetoothClassicManager @Inject constructor(
                     // Block until a line is available
                     val line = reader.readLine()
                     if (line != null) {
+                        _rawPayloads.tryEmit(line)
                         parsePayload(line)
                     } else {
                         throw IOException("InputStream reached end-of-file")
@@ -141,21 +148,71 @@ class BluetoothClassicManager @Inject constructor(
         }
     }
 
-    private fun parsePayload(jsonString: String) {
+    private fun parsePayload(line: String) {
+        when {
+            // ── Compact CSV Block: "BLOCK:<840 comma-separated floats>" ─────────
+            line.startsWith("BLOCK:") -> parseCsvBlock(line.removePrefix("BLOCK:"))
+
+            // ── JSON packets: ALERT, STATUS, DATA ────────────────────────────────
+            line.startsWith("{") -> parseJsonPacket(line)
+
+            else -> Log.d(TAG, "Unknown payload: ${line.take(80)}")
+        }
+    }
+
+    /**
+     * Parses the flat CSV block of 120 × 7 = 840 comma-separated floats.
+     * Layout per sample (7 values): ax, ay, az, gx, gy, gz, weight
+     */
+    private fun parseCsvBlock(csv: String) {
+        try {
+            val parts = csv.split(",")
+            val valuesPerSample = 7
+            val expectedLength  = 120 * valuesPerSample // 840
+
+            if (parts.size < expectedLength) {
+                Log.e(TAG, "CSV block too short: got ${parts.size}, expected $expectedLength")
+                return
+            }
+
+            for (i in 0 until 120) {
+                val base = i * valuesPerSample
+                val data = SensorData(
+                    accX   = parts[base + 0].toFloat(),
+                    accY   = parts[base + 1].toFloat(),
+                    accZ   = parts[base + 2].toFloat(),
+                    gyroX  = parts[base + 3].toFloat(),
+                    gyroY  = parts[base + 4].toFloat(),
+                    gyroZ  = parts[base + 5].toFloat(),
+                    weight = parts[base + 6].toFloat()
+                )
+                _sensorData.tryEmit(data)
+            }
+
+            Log.d(TAG, "Parsed CSV block of 120 samples.")
+        } catch (e: Exception) {
+            Log.e(TAG, "Failed to parse CSV block", e)
+        }
+    }
+
+    /**
+     * Parses JSON-based packets (ALERT, STATUS, single DATA).
+     */
+    private fun parseJsonPacket(jsonString: String) {
         try {
             val json = JSONObject(jsonString)
             when (json.optString("type")) {
                 "DATA" -> {
                     val data = SensorData(
-                        gyroX = json.optDouble("gx", 0.0).toFloat(),
-                        gyroY = json.optDouble("gy", 0.0).toFloat(),
-                        gyroZ = json.optDouble("gz", 0.0).toFloat(),
-                        accX = json.optDouble("ax", 0.0).toFloat(),
-                        accY = json.optDouble("ay", 0.0).toFloat(),
-                        accZ = json.optDouble("az", 0.0).toFloat(),
-                        weight = json.optDouble("w", 0.0).toFloat(),
+                        gyroX     = json.optDouble("gx", 0.0).toFloat(),
+                        gyroY     = json.optDouble("gy", 0.0).toFloat(),
+                        gyroZ     = json.optDouble("gz", 0.0).toFloat(),
+                        accX      = json.optDouble("ax", 0.0).toFloat(),
+                        accY      = json.optDouble("ay", 0.0).toFloat(),
+                        accZ      = json.optDouble("az", 0.0).toFloat(),
+                        weight    = json.optDouble("w", 0.0).toFloat(),
                         heartRate = json.optInt("hr", 0),
-                        spo2 = json.optInt("spo2", 0)
+                        spo2      = json.optInt("spo2", 0)
                     )
                     _sensorData.tryEmit(data)
                 }
@@ -165,12 +222,40 @@ class BluetoothClassicManager @Inject constructor(
                         _panicAlerts.tryEmit(true)
                     }
                 }
-                else -> {
-                    Log.d(TAG, "Unknown payload type: $jsonString")
+                "STATUS" -> {
+                    val status = json.optString("val")
+                    val message = when (status) {
+                        "TARED"      -> "✓ Scale zeroed (tared) successfully"
+                        "CALIBRATED" -> "✓ Calibrated! Factor: ${json.optString("factor")}"
+                        "CAL_INVALID"-> "⚠ Invalid weight entered for calibration"
+                        else         -> "ESP32: $status"
+                    }
+                    Log.d(TAG, "ESP32 Status: $status")
+                    _statusMessages.tryEmit(message)
                 }
+                else -> Log.d(TAG, "Unknown JSON type: $jsonString")
             }
         } catch (e: Exception) {
-            Log.e(TAG, "Failed to parse JSON: $jsonString", e)
+            Log.e(TAG, "Failed to parse JSON: ${jsonString.take(80)}", e)
+        }
+    }
+
+    fun sendCommand(command: String) {
+        val socket = bluetoothSocket
+        if (socket?.isConnected != true) {
+            Log.e(TAG, "Cannot send command: Socket not connected")
+            return
+        }
+        
+        scope.launch {
+            try {
+                val outputStream = socket.outputStream
+                outputStream.write((command + "\n").toByteArray())
+                outputStream.flush()
+                Log.d(TAG, "Command sent: $command")
+            } catch (e: IOException) {
+                Log.e(TAG, "Failed to send command", e)
+            }
         }
     }
 

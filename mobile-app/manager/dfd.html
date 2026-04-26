@@ -1,0 +1,69 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>WheelGuard Manager - Data Flow Diagram</title>
+    <style>
+        body {
+            font-family: Arial, sans-serif;
+            background-color: #f8f9fa;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            min-height: 100vh;
+            margin: 0;
+            padding: 20px;
+        }
+        .diagram-container {
+            background-color: white;
+            padding: 30px;
+            border-radius: 10px;
+            box-shadow: 0 4px 12px rgba(0,0,0,0.1);
+            text-align: center;
+            max-width: 900px;
+            width: 100%;
+        }
+        h2 {
+            color: #333;
+            margin-bottom: 20px;
+        }
+    </style>
+</head>
+<body>
+
+    <div class="diagram-container">
+        <h2>WheelGuard Manager - Level 0 Context DFD</h2>
+        
+        <!-- Mermaid diagram definition -->
+        <div class="mermaid">
+            flowchart TD
+                %% Styles Setup
+                classDef external fill:#fce4ec,stroke:#000,stroke-width:2px;
+                classDef process fill:#e3f2fd,stroke:#000,stroke-width:2px;
+
+                %% External Entities
+                Sensors["Smart Wheelchair<br/>Sensors & Hardware"]:::external
+                Caregivers["Caregivers &<br/>Emergency Contacts"]:::external
+
+                %% Entire System as a Single Process
+                System(["0.0 WheelGuard Manager<br/>Application"]):::process
+
+                %% Data Flows
+                Sensors -->|Raw Sensor telemetry| System
+                System -->|Emergency Alerts & Notifications| Caregivers
+                
+        </div>
+    </div>
+
+    <!-- Load Mermaid.js to render the diagram -->
+    <script type="module">
+        import mermaid from 'https://cdn.jsdelivr.net/npm/mermaid@10/dist/mermaid.esm.min.mjs';
+        mermaid.initialize({ 
+            startOnLoad: true, 
+            theme: 'default',
+            flowchart: { curve: 'basis' }
+        });
+    </script>
+</body>
+</html>

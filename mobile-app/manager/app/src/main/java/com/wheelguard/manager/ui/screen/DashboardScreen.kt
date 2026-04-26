@@ -1,31 +1,38 @@
 package com.wheelguard.manager.ui.screen
 
+import androidx.compose.animation.*
 import androidx.compose.animation.core.*
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import com.wheelguard.manager.ui.theme.WheelGuardColors
+import com.wheelguard.manager.R
+import com.wheelguard.manager.data.model.SensorData
+import com.wheelguard.manager.ui.component.ClinicalCard
+import com.wheelguard.manager.ui.component.MetricWidget
+import com.wheelguard.manager.ui.component.StatusAura
 import com.wheelguard.manager.ui.viewmodel.DashboardUiState
 import com.wheelguard.manager.ui.viewmodel.DashboardViewModel
+import kotlin.math.sqrt
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -34,13 +41,60 @@ fun DashboardScreen(
     viewModel: DashboardViewModel = hiltViewModel()
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
+    val snackbarHostState = remember { SnackbarHostState() }
 
-    DashboardContent(
-        uiState = uiState,
-        onStartMonitoring = viewModel::startMonitoring,
-        onStopMonitoring = viewModel::stopMonitoring,
+    LaunchedEffect(uiState.statusMessage) {
+        uiState.statusMessage?.let { message ->
+            snackbarHostState.showSnackbar(
+                message = message,
+                duration = SnackbarDuration.Short
+            )
+            viewModel.consumeStatusMessage()
+        }
+    }
+
+    Scaffold(
+        topBar = {
+            CenterAlignedTopAppBar(
+                title = {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(10.dp)
+                    ) {
+                        Icon(
+                            painter = painterResource(id = R.mipmap.ic_launcher_foreground),
+                            contentDescription = null,
+                            tint = MaterialTheme.colorScheme.primary,
+                            modifier = Modifier.size(28.dp)
+                        )
+                        Text(
+                            "CHAIRAID CLINICAL",
+                            style = MaterialTheme.typography.labelLarge,
+                            fontWeight = FontWeight.Black,
+                            color = MaterialTheme.colorScheme.primary,
+                            letterSpacing = 2.sp
+                        )
+                    }
+                },
+                actions = {
+                    StatusAura(isActive = uiState.isConnected, modifier = Modifier.padding(end = 16.dp))
+                },
+                colors = TopAppBarDefaults.centerAlignedTopAppBarColors(
+                    containerColor = MaterialTheme.colorScheme.surface,
+                    titleContentColor = MaterialTheme.colorScheme.onSurface
+                )
+            )
+        },
+        snackbarHost = { SnackbarHost(snackbarHostState) },
         modifier = modifier
-    )
+    ) { innerPadding ->
+        DashboardContent(
+            uiState = uiState,
+            onStartMonitoring = viewModel::startMonitoring,
+            onStopMonitoring = viewModel::stopMonitoring,
+            modifier = Modifier.padding(innerPadding)
+        )
+    }
 }
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -56,337 +110,215 @@ private fun DashboardContent(
             .fillMaxSize()
             .background(MaterialTheme.colorScheme.background)
     ) {
-        // Top App Bar
-        TopAppBar(
-            title = {
-                Text(
-                    "WheelGuard",
-                    style = MaterialTheme.typography.titleLarge,
-                    fontWeight = FontWeight.Bold
-                )
-            },
-            colors = TopAppBarDefaults.topAppBarColors(
-                containerColor = MaterialTheme.colorScheme.background,
-                titleContentColor = MaterialTheme.colorScheme.onBackground
-            )
-        )
+        Spacer(Modifier.height(12.dp))
 
         Column(
             modifier = Modifier
                 .fillMaxSize()
                 .verticalScroll(rememberScrollState())
-                .padding(horizontal = 16.dp),
-            verticalArrangement = Arrangement.spacedBy(16.dp)
+                .padding(horizontal = 16.dp, vertical = 20.dp),
+            verticalArrangement = Arrangement.spacedBy(20.dp)
         ) {
-            // Connection Status
-            ConnectionStatusBar(uiState.isConnected)
+            // ── System Status Banner ──────────────────────────────────────────
+            SystemStatusBanner(isConnected = uiState.isConnected, isMonitoring = uiState.isMonitoring)
 
-            // Monitoring Control
-            MonitoringControlCard(
-                isMonitoring = uiState.isMonitoring,
-                onStart = onStartMonitoring,
-                onStop = onStopMonitoring
-            )
+            // ── Primary Controls ──────────────────────────────────────────────
+            ClinicalCard(
+                accentColor = if (uiState.isMonitoring) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.primary
+            ) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween
+                ) {
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(
+                            text = if (uiState.isMonitoring) "Monitoring Patient" else "Monitoring Standby",
+                            style = MaterialTheme.typography.titleMedium,
+                            color = MaterialTheme.colorScheme.onSurface
+                        )
+                        Text(
+                            text = if (uiState.isMonitoring) "Analyzing telemetry in real-time" else "Tap Begin to start diagnostics",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                    Button(
+                        onClick = if (uiState.isMonitoring) onStopMonitoring else onStartMonitoring,
+                        shape = RoundedCornerShape(12.dp),
+                        colors = ButtonDefaults.buttonColors(
+                            containerColor = if (uiState.isMonitoring) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.primary
+                        )
+                    ) {
+                        Text(
+                            text = if (uiState.isMonitoring) "TERMINATE" else "BEGIN",
+                            fontWeight = FontWeight.Bold
+                        )
+                    }
+                }
+            }
 
-            // Vital Signs Section
+            // ── Vital Signs ───────────────────────────────────────────────────
             Text(
-                text = "VITAL SIGNS",
-                style = MaterialTheme.typography.labelMedium,
+                "PATIENT VITALS",
+                style = MaterialTheme.typography.labelLarge,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 letterSpacing = 1.sp
             )
 
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(12.dp)
-            ) {
-                VitalCard(
+            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                MetricWidget(
                     title = "Heart Rate",
                     value = "${uiState.sensorData.heartRate}",
                     unit = "BPM",
-                    icon = Icons.Filled.MonitorHeart,
-                    accentColor = MaterialTheme.colorScheme.tertiaryContainer,
+                    iconRes = R.drawable.ic_medical_pulse,
+                    accentColor = Color(0xFFE11D48), // Rose Red
                     modifier = Modifier.weight(1f)
                 )
-                VitalCard(
-                    title = "SpO2",
+                MetricWidget(
+                    title = "Blood Oxygen",
                     value = "${uiState.sensorData.spo2}",
                     unit = "%",
-                    icon = Icons.Filled.Bloodtype,
-                    accentColor = MaterialTheme.colorScheme.secondaryContainer,
+                    iconRes = R.drawable.ic_medical_sp02,
+                    accentColor = Color(0xFF0EA5E9), // Sky Blue
                     modifier = Modifier.weight(1f)
                 )
             }
 
-            VitalCard(
-                title = "Weight",
+            MetricWidget(
+                title = "Patient Weight",
                 value = String.format("%.1f", uiState.sensorData.weight),
                 unit = "KG",
-                icon = Icons.Filled.MonitorWeight,
-                accentColor = MaterialTheme.colorScheme.primaryContainer,
+                iconRes = R.drawable.ic_medical_scale,
+                accentColor = MaterialTheme.colorScheme.secondary,
                 modifier = Modifier.fillMaxWidth()
             )
 
-            // Motion Data Section
+            // ── Clinical Monitor ──────────────────────────────────────────────
             Text(
-                text = "MOTION DATA",
-                style = MaterialTheme.typography.labelMedium,
+                "CLINICAL MONITOR",
+                style = MaterialTheme.typography.labelLarge,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 letterSpacing = 1.sp
             )
 
+            VisualMonitor(history = uiState.sensorHistory)
+
+            Spacer(Modifier.height(40.dp))
+        }
+    }
+}
+
+@Composable
+private fun SystemStatusBanner(isConnected: Boolean, isMonitoring: Boolean) {
+    val bg = if (isConnected) MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.1f) 
+             else MaterialTheme.colorScheme.errorContainer.copy(alpha = 0.1f)
+    val color = if (isConnected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.error
+
+    Surface(
+        modifier = Modifier.fillMaxWidth(),
+        shape = RoundedCornerShape(12.dp),
+        color = bg,
+        border = androidx.compose.foundation.BorderStroke(1.dp, color.copy(alpha = 0.2f))
+    ) {
+        Row(
+            modifier = Modifier.padding(12.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            Icon(
+                painter = painterResource(id = R.drawable.ic_medical_wifi),
+                contentDescription = null,
+                tint = color,
+                modifier = Modifier.size(16.dp)
+            )
+            Text(
+                text = if (isConnected) "DEVICE CONNECTED: ESP32-CHAIR-AID" else "DEVICE SEARCHING...",
+                style = MaterialTheme.typography.labelSmall,
+                color = color,
+                fontWeight = FontWeight.Bold
+            )
+        }
+    }
+}
+
+@Composable
+private fun VisualMonitor(history: List<SensorData>) {
+    ClinicalCard(
+        modifier = Modifier
+            .fillMaxWidth()
+            .height(260.dp),
+        title = "Inertial Telemetry",
+        accentColor = MaterialTheme.colorScheme.secondary
+    ) {
+        Column {
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.spacedBy(12.dp)
             ) {
-                MotionDataCard(
-                    title = "Accelerometer",
-                    x = uiState.sensorData.accX,
-                    y = uiState.sensorData.accY,
-                    z = uiState.sensorData.accZ,
-                    modifier = Modifier.weight(1f)
-                )
-                MotionDataCard(
-                    title = "Gyroscope",
-                    x = uiState.sensorData.gyroX,
-                    y = uiState.sensorData.gyroY,
-                    z = uiState.sensorData.gyroZ,
-                    modifier = Modifier.weight(1f)
-                )
+                MonitorChannelPill("ACCEL", Color(0xFF005EB8))
+                MonitorChannelPill("STABILITY", Color(0xFF00BFA5))
             }
+            Spacer(Modifier.height(16.dp))
+            Box(modifier = Modifier.fillMaxSize()) {
+                Canvas(modifier = Modifier.fillMaxSize()) {
+                    if (history.isEmpty()) return@Canvas
+                    
+                    val width = size.width
+                    val height = size.height
+                    val stepX = width / 120f // Fixed window size for visual consistency
 
-            Spacer(modifier = Modifier.height(8.dp))
-        }
-    }
-}
+                    // Grid
+                    drawGrid()
 
-@Composable
-private fun ConnectionStatusBar(
-    isConnected: Boolean,
-    modifier: Modifier = Modifier
-) {
-    val isLightMode = MaterialTheme.colorScheme.background == WheelGuardColors.LightBackground
-    val (statusText, statusColor) = if (isConnected) {
-        "Connected to ESP32" to if (isLightMode) WheelGuardColors.LightSuccess else WheelGuardColors.Success
-    } else {
-        "Disconnected" to MaterialTheme.colorScheme.error
-    }
-
-    Row(
-        modifier = modifier
-            .fillMaxWidth()
-            .clip(RoundedCornerShape(8.dp))
-            .background(MaterialTheme.colorScheme.surfaceContainer)
-            .padding(horizontal = 16.dp, vertical = 12.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(8.dp)
-    ) {
-        // Pulsing dot
-        val infiniteTransition = rememberInfiniteTransition(label = "pulse")
-        val alpha by infiniteTransition.animateFloat(
-            initialValue = 0.5f,
-            targetValue = 1f,
-            animationSpec = infiniteRepeatable(
-                animation = tween(800, easing = EaseInOut),
-                repeatMode = RepeatMode.Reverse
-            ),
-            label = "pulse_alpha"
-        )
-
-        Box(
-            modifier = Modifier
-                .size(8.dp)
-                .clip(CircleShape)
-                .background(statusColor.copy(alpha = if (isConnected) alpha else 1f))
-        )
-
-        Text(
-            text = statusText,
-            style = MaterialTheme.typography.bodyMedium,
-            color = statusColor
-        )
-
-        Spacer(modifier = Modifier.weight(1f))
-
-        Icon(
-            imageVector = Icons.Filled.Bluetooth,
-            contentDescription = null,
-            tint = statusColor,
-            modifier = Modifier.size(20.dp)
-        )
-    }
-}
-
-@Composable
-private fun MonitoringControlCard(
-    isMonitoring: Boolean,
-    onStart: () -> Unit,
-    onStop: () -> Unit,
-    modifier: Modifier = Modifier
-) {
-    val isLightMode = MaterialTheme.colorScheme.background == WheelGuardColors.LightBackground
-    Card(
-        modifier = modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(12.dp),
-        colors = CardDefaults.cardColors(
-            containerColor = if (isMonitoring) MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.15f)
-            else MaterialTheme.colorScheme.surfaceContainer
-        )
-    ) {
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(16.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.SpaceBetween
-        ) {
-            Column {
-                Text(
-                    text = if (isMonitoring) "Monitoring Active" else "Monitoring Inactive",
-                    style = MaterialTheme.typography.titleMedium,
-                    color = if (isMonitoring) {
-                        if (isLightMode) WheelGuardColors.LightSuccess else WheelGuardColors.Success
-                    } else MaterialTheme.colorScheme.onSurfaceVariant
-                )
-                Text(
-                    text = if (isMonitoring) "Fall detection & health monitoring running"
-                    else "Tap Start to begin monitoring",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-            }
-
-            Button(
-                onClick = if (isMonitoring) onStop else onStart,
-                colors = ButtonDefaults.buttonColors(
-                    containerColor = if (isMonitoring) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.primaryContainer,
-                    contentColor = if (isMonitoring) MaterialTheme.colorScheme.onError else MaterialTheme.colorScheme.onPrimaryContainer
-                ),
-                shape = RoundedCornerShape(9999.dp) // Pill shape per design system
-            ) {
-                Text(if (isMonitoring) "Stop" else "Start")
-            }
-        }
-    }
-}
-
-@Composable
-private fun VitalCard(
-    title: String,
-    value: String,
-    unit: String,
-    icon: ImageVector,
-    accentColor: Color,
-    modifier: Modifier = Modifier
-) {
-    Card(
-        modifier = modifier,
-        shape = RoundedCornerShape(12.dp),
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer)
-    ) {
-        Row(modifier = Modifier.fillMaxWidth()) {
-            // Accent bar per design system
-            Box(
-                modifier = Modifier
-                    .width(3.dp)
-                    .height(IntrinsicSize.Max)
-                    .fillMaxHeight()
-                    .background(accentColor)
-            )
-
-            Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(16.dp)
-            ) {
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(6.dp)
-                ) {
-                    Icon(
-                        imageVector = icon,
-                        contentDescription = null,
-                        tint = accentColor,
-                        modifier = Modifier.size(18.dp)
-                    )
-                    Text(
-                        text = title.uppercase(),
-                        style = MaterialTheme.typography.labelSmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                }
-
-                Spacer(modifier = Modifier.height(8.dp))
-
-                Row(
-                    verticalAlignment = Alignment.Bottom,
-                    horizontalArrangement = Arrangement.spacedBy(4.dp)
-                ) {
-                    Text(
-                        text = value,
-                        style = MaterialTheme.typography.displaySmall,
-                        color = MaterialTheme.colorScheme.onSurface,
-                        fontWeight = FontWeight.Bold
-                    )
-                    Text(
-                        text = unit,
-                        style = MaterialTheme.typography.labelMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.padding(bottom = 6.dp)
-                    )
+                    // Pulse/EKG Style lines
+                    drawHistoryLine(history, stepX, Color(0xFF005EB8), 10f) { it.accX + it.accY + it.accZ }
+                    drawHistoryLine(history, stepX, Color(0xFF00BFA5), 10f) { 
+                        sqrt(it.accX * it.accX + it.accY * it.accY + it.accZ * it.accZ) 
+                    }
                 }
             }
         }
     }
 }
 
-@Composable
-private fun MotionDataCard(
-    title: String,
-    x: Float,
-    y: Float,
-    z: Float,
-    modifier: Modifier = Modifier
-) {
-    Card(
-        modifier = modifier,
-        shape = RoundedCornerShape(12.dp),
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer)
-    ) {
-        Column(
-            modifier = Modifier.padding(16.dp),
-            verticalArrangement = Arrangement.spacedBy(8.dp)
-        ) {
-            Text(
-                text = title.uppercase(),
-                style = MaterialTheme.typography.labelSmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
-            )
-
-            AxisValue("X", x)
-            AxisValue("Y", y)
-            AxisValue("Z", z)
-        }
+private fun androidx.compose.ui.graphics.drawscope.DrawScope.drawGrid() {
+    val color = Color.LightGray.copy(alpha = 0.1f)
+    val lines = 5
+    for (i in 0..lines) {
+        val y = (size.height / lines) * i
+        drawLine(color, Offset(0f, y), Offset(size.width, y), 1f)
     }
 }
 
+private fun androidx.compose.ui.graphics.drawscope.DrawScope.drawHistoryLine(
+    history: List<SensorData>,
+    stepX: Float,
+    color: Color,
+    scale: Float,
+    valueSelector: (SensorData) -> Float
+) {
+    val path = Path()
+    val h = size.height
+    val center = h / 2f
+    
+    history.takeLast(120).forEachIndexed { index, data ->
+        val x = index * stepX
+        val y = center - (valueSelector(data) * scale)
+        if (index == 0) path.moveTo(x, y) else path.lineTo(x, y)
+    }
+    
+    drawPath(
+        path = path,
+        color = color,
+        style = Stroke(width = 2.dp.toPx(), cap = androidx.compose.ui.graphics.StrokeCap.Round)
+    )
+}
+
 @Composable
-private fun AxisValue(axis: String, value: Float) {
-    Row(
-        modifier = Modifier.fillMaxWidth(),
-        horizontalArrangement = Arrangement.SpaceBetween,
-        verticalAlignment = Alignment.CenterVertically
-    ) {
-        Text(
-            text = axis,
-            style = MaterialTheme.typography.labelMedium,
-            color = MaterialTheme.colorScheme.primary
-        )
-        Text(
-            text = String.format("%.3f", value),
-            style = MaterialTheme.typography.bodyMedium,
-            color = MaterialTheme.colorScheme.onSurface,
-            fontFamily = androidx.compose.ui.text.font.FontFamily.Monospace
-        )
+private fun MonitorChannelPill(label: String, color: Color) {
+    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+        Box(modifier = Modifier.size(6.dp).background(color, CircleShape))
+        Text(label, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
     }
 }

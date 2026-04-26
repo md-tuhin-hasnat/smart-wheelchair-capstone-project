@@ -1,0 +1,29 @@
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <group
+        android:translateX="24"
+        android:translateY="24">
+        <!-- Stylized Wheelchair Frame (Hero Object) -->
+        <path
+            android:strokeColor="#005EB8"
+            android:strokeWidth="5"
+            android:strokeLineCap="round"
+            android:strokeLineJoin="round"
+            android:pathData="M15,10v25h25" />
+        <!-- Clinical Pulse Wheel -->
+        <path
+            android:strokeColor="#00BFA5"
+            android:strokeWidth="4"
+            android:strokeLineCap="round"
+            android:strokeLineJoin="round"
+            android:pathData="M25,45 c-4,0 -7.5,-3.5 -7.5,-7.5 c0,-1.3 0.3,-2.5 0.9,-3.5 l1.6,1 l2,-6 l3,12 l2,-6 h3 l0.8,1.5 c0.5,1 0.7,2.1 0.7,3.1 c0,4 -3.5,7.5 -7.5,7.5 z" />
+        <!-- Accent Glow -->
+        <path
+            android:fillColor="#005EB8"
+            android:pathData="M15,10c0,-2 2,-4 4,-4h10c2,0 4,2 4,4v10"
+            android:fillAlpha="0.05" />
+    </group>
+</vector>

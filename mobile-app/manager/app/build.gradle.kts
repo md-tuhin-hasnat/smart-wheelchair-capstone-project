@@ -7,6 +7,10 @@ plugins {
     alias(libs.plugins.ksp)
 }
 
+configurations.all {
+    exclude(group = "org.tensorflow", module = "tensorflow-lite-api")
+}
+
 android {
     namespace = "com.wheelguard.manager"
     compileSdk = 35
@@ -21,6 +25,9 @@ android {
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
 
+    androidResources {
+        noCompress.add("tflite")
+    }
     buildTypes {
         release {
             isMinifyEnabled = false
@@ -74,8 +81,9 @@ dependencies {
     implementation(libs.room.ktx)
     ksp(libs.room.compiler)
 
-    // TensorFlow Lite
-    implementation(libs.tensorflow.lite)
+    // TensorFlow Lite / LiteRT
+    implementation(libs.litert)
+    implementation(libs.tensorflow.lite.select.tf.ops)
 
     // Location
     implementation(libs.play.services.location)

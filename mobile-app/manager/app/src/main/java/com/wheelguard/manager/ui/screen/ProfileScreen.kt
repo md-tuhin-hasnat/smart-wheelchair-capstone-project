@@ -1,8 +1,10 @@
 package com.wheelguard.manager.ui.screen
 
+import androidx.compose.animation.*
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
@@ -10,16 +12,21 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.wheelguard.manager.R
 import com.wheelguard.manager.data.model.PatientProfile
-import com.wheelguard.manager.ui.theme.WheelGuardColors
+import com.wheelguard.manager.ui.component.ClinicalCard
 import com.wheelguard.manager.ui.viewmodel.ProfileUiState
 import com.wheelguard.manager.ui.viewmodel.ProfileViewModel
 import kotlinx.coroutines.flow.collectLatest
@@ -32,15 +39,17 @@ fun ProfileScreen(
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     val snackbarHostState = remember { SnackbarHostState() }
+    var isEditing by remember { mutableStateOf(false) }
 
     LaunchedEffect(viewModel.uiEvent) {
         viewModel.uiEvent.collectLatest { event ->
             when (event) {
                 is ProfileViewModel.UiEvent.SaveSuccess -> {
-                    snackbarHostState.showSnackbar("Profile saved successfully")
+                    snackbarHostState.showSnackbar("Clinical Record Updated")
+                    isEditing = false
                 }
                 is ProfileViewModel.UiEvent.SaveError -> {
-                    snackbarHostState.showSnackbar("Error: ${event.message}")
+                    snackbarHostState.showSnackbar("System Error: ${event.message}")
                 }
             }
         }
@@ -49,234 +58,271 @@ fun ProfileScreen(
     Scaffold(
         snackbarHost = { SnackbarHost(snackbarHostState) },
         topBar = {
-            TopAppBar(
+            CenterAlignedTopAppBar(
                 title = {
                     Text(
-                        "Patient Profile",
-                        style = MaterialTheme.typography.titleLarge,
-                        fontWeight = FontWeight.Bold
+                        "PATIENT RECORD",
+                        style = MaterialTheme.typography.labelLarge,
+                        fontWeight = FontWeight.Black,
+                        letterSpacing = 2.sp,
+                        color = MaterialTheme.colorScheme.primary
                     )
                 },
-                colors = TopAppBarDefaults.topAppBarColors(
-                    containerColor = MaterialTheme.colorScheme.background,
-                    titleContentColor = MaterialTheme.colorScheme.onBackground
+                navigationIcon = {
+                    if (isEditing) {
+                        IconButton(onClick = { isEditing = false }) {
+                            Icon(Icons.Filled.Close, contentDescription = "Close", tint = MaterialTheme.colorScheme.error)
+                        }
+                    }
+                },
+                actions = {
+                    if (isEditing) {
+                        IconButton(onClick = { viewModel.saveProfile() }) {
+                            Icon(Icons.Filled.Check, contentDescription = "Save", tint = MaterialTheme.colorScheme.primary)
+                        }
+                    } else {
+                        IconButton(onClick = { isEditing = true }) {
+                            Icon(Icons.Filled.EditNote, contentDescription = "Edit Note")
+                        }
+                    }
+                },
+                colors = TopAppBarDefaults.centerAlignedTopAppBarColors(
+                    containerColor = MaterialTheme.colorScheme.surface
                 )
             )
         },
         containerColor = MaterialTheme.colorScheme.background
     ) { innerPadding ->
-        ProfileContent(
-            uiState = uiState,
-            onProfileChange = viewModel::updateProfile,
-            onSave = viewModel::saveProfile,
+        Crossfade(
+            targetState = isEditing,
+            label = "profile_mode_transition",
             modifier = modifier.padding(innerPadding)
-        )
+        ) { editing ->
+            if (editing) {
+                ProfileEditContent(
+                    uiState = uiState,
+                    onProfileChange = viewModel::updateProfile
+                )
+            } else {
+                ProfileViewContent(profile = uiState.profile)
+            }
+        }
     }
 }
 
 @Composable
-private fun ProfileContent(
-    uiState: ProfileUiState,
-    onProfileChange: (PatientProfile) -> Unit,
-    onSave: () -> Unit,
-    modifier: Modifier = Modifier
-) {
-    val profile = uiState.profile
-
+private fun ProfileViewContent(profile: PatientProfile) {
     Column(
-        modifier = modifier
+        modifier = Modifier
             .fillMaxSize()
             .verticalScroll(rememberScrollState())
             .padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(24.dp)
     ) {
-        // Personal Information
-        ProfileSectionCard(title = "Personal Information") {
-            WheelGuardTextField(
+        // ── Patient Identity Header ──────────────────────────────────────────
+        PatientIdentityHeader(profile)
+
+        // ── Clinical History ─────────────────────────────────────────────────
+        ClinicalCard(
+            title = "Clinical Details",
+            iconRes = R.mipmap.ic_launcher_foreground,
+            accentColor = MaterialTheme.colorScheme.primary
+        ) {
+            InfoRow(Icons.Filled.History, "Medical Conditions", profile.medicalConditions)
+            InfoRow(Icons.Filled.Warning, "Known Allergies", profile.allergies, color = MaterialTheme.colorScheme.error)
+            InfoRow(Icons.Filled.Medication, "Recent Medications", profile.currentMedications)
+        }
+
+        // ── Emergency Protocols ──────────────────────────────────────────────
+        ClinicalCard(
+            title = "Emergency Protocol",
+            iconRes = R.drawable.ic_medical_fall,
+            accentColor = MaterialTheme.colorScheme.error
+        ) {
+            InfoRow(Icons.Filled.ContactPhone, "Primary Contact", profile.emergencyContactName)
+            InfoRow(Icons.Filled.FamilyRestroom, "Relationship", profile.emergencyRelationship)
+            InfoRow(Icons.Filled.Phone, "Emergency Phone", profile.emergencyPhone)
+            if (profile.secondaryEmergencyPhone.isNotBlank()) {
+                InfoRow(Icons.Filled.Phone, "Secondary Phone", profile.secondaryEmergencyPhone)
+            }
+        }
+
+        Spacer(Modifier.height(40.dp))
+    }
+}
+
+@Composable
+private fun PatientIdentityHeader(profile: PatientProfile) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(vertical = 10.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(20.dp)
+    ) {
+        Box(
+            modifier = Modifier
+                .size(80.dp)
+                .clip(CircleShape)
+                .background(MaterialTheme.colorScheme.primaryContainer),
+            contentAlignment = Alignment.Center
+        ) {
+            Text(
+                text = profile.fullName.takeIf { it.isNotBlank() }?.first()?.uppercase() ?: "?",
+                style = MaterialTheme.typography.displaySmall,
+                color = MaterialTheme.colorScheme.onPrimaryContainer
+            )
+        }
+        Column {
+            Text(
+                text = profile.fullName.ifBlank { "Unknown Patient" },
+                style = MaterialTheme.typography.headlineSmall,
+                fontWeight = FontWeight.Bold,
+                color = MaterialTheme.colorScheme.onBackground
+            )
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Surface(
+                    color = MaterialTheme.colorScheme.secondary.copy(alpha = 0.1f),
+                    shape = RoundedCornerShape(4.dp)
+                ) {
+                    Text(
+                        text = profile.bloodGroup.ifBlank { "N/A" },
+                        modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp),
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.secondary,
+                        fontWeight = FontWeight.Black
+                    )
+                }
+                Text(
+                    text = if (profile.age > 0) "${profile.age} years" else "Age Unset",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun InfoRow(icon: ImageVector, label: String, value: String, color: Color = MaterialTheme.colorScheme.onSurface) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(vertical = 8.dp),
+        horizontalArrangement = Arrangement.spacedBy(16.dp)
+    ) {
+        Icon(
+            imageVector = icon,
+            contentDescription = null,
+            tint = MaterialTheme.colorScheme.primary.copy(alpha = 0.4f),
+            modifier = Modifier.size(20.dp)
+        )
+        Column {
+            Text(
+                text = label.uppercase(),
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+            Text(
+                text = value.ifBlank { "Unreported" },
+                style = MaterialTheme.typography.bodyMedium,
+                color = color,
+                fontWeight = if (value.isNotBlank()) FontWeight.Medium else FontWeight.Normal
+            )
+        }
+    }
+}
+
+@Composable
+private fun ProfileEditContent(
+    uiState: ProfileUiState,
+    onProfileChange: (PatientProfile) -> Unit
+) {
+    val profile = uiState.profile
+    Column(
+        modifier = Modifier
+            .fillMaxSize()
+            .verticalScroll(rememberScrollState())
+            .padding(16.dp),
+        verticalArrangement = Arrangement.spacedBy(20.dp)
+    ) {
+        ClinicalCard(title = "RECORD IDENTITY", iconRes = R.mipmap.ic_launcher_foreground) {
+            ClinicalTextField(
                 value = profile.fullName,
                 onValueChange = { onProfileChange(profile.copy(fullName = it)) },
-                label = "Full Name",
-                icon = Icons.Filled.Person
+                label = "Legal Full Name"
             )
-            Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
-                WheelGuardTextField(
+            Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                ClinicalTextField(
                     value = if (profile.age > 0) profile.age.toString() else "",
                     onValueChange = { onProfileChange(profile.copy(age = it.toIntOrNull() ?: 0)) },
                     label = "Age",
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-                    icon = Icons.Filled.CalendarToday,
                     modifier = Modifier.weight(1f)
                 )
-                WheelGuardTextField(
+                ClinicalTextField(
                     value = profile.bloodGroup,
                     onValueChange = { onProfileChange(profile.copy(bloodGroup = it)) },
-                    label = "Blood Type",
-                    icon = Icons.Filled.Bloodtype,
+                    label = "Blood Group",
                     modifier = Modifier.weight(1f)
                 )
             }
-            WheelGuardTextField(
-                value = profile.address,
-                onValueChange = { onProfileChange(profile.copy(address = it)) },
-                label = "Address",
-                singleLine = false,
-                minLines = 2,
-                icon = Icons.Filled.Home
-            )
         }
 
-        // Health Condition
-        ProfileSectionCard(title = "Health Condition") {
-            WheelGuardTextField(
+        ClinicalCard(title = "DIAGNOSTICS & ALERTS") {
+            ClinicalTextField(
                 value = profile.medicalConditions,
                 onValueChange = { onProfileChange(profile.copy(medicalConditions = it)) },
-                label = "Medical Conditions (e.g., Asthma, Diabetes)",
-                singleLine = false,
-                minLines = 2,
-                icon = Icons.Filled.MedicalServices
+                label = "Existing Conditions",
+                minLines = 2
             )
-            WheelGuardTextField(
+            ClinicalTextField(
                 value = profile.allergies,
                 onValueChange = { onProfileChange(profile.copy(allergies = it)) },
-                label = "Allergies",
-                singleLine = false,
-                icon = Icons.Filled.Warning
-            )
-            WheelGuardTextField(
-                value = profile.currentMedications,
-                onValueChange = { onProfileChange(profile.copy(currentMedications = it)) },
-                label = "Current Medications",
-                singleLine = false,
-                minLines = 2,
-                icon = Icons.Filled.Medication
+                label = "Known Allergies"
             )
         }
 
-        // Emergency Contact
-        ProfileSectionCard(title = "Emergency Contacts") {
-            WheelGuardTextField(
+        ClinicalCard(title = "CONTINGENCY CONTACT", accentColor = MaterialTheme.colorScheme.error) {
+            ClinicalTextField(
                 value = profile.emergencyContactName,
                 onValueChange = { onProfileChange(profile.copy(emergencyContactName = it)) },
-                label = "Primary Contact Name",
-                icon = Icons.Filled.ContactPhone
+                label = "Contact Name"
             )
-            WheelGuardTextField(
-                value = profile.emergencyRelationship,
-                onValueChange = { onProfileChange(profile.copy(emergencyRelationship = it)) },
-                label = "Relationship (e.g., Spouse, Child)",
-                icon = Icons.Filled.FamilyRestroom
-            )
-            WheelGuardTextField(
+            ClinicalTextField(
                 value = profile.emergencyPhone,
                 onValueChange = { onProfileChange(profile.copy(emergencyPhone = it)) },
-                label = "Primary Phone Number",
-                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Phone),
-                icon = Icons.Filled.Phone
-            )
-            WheelGuardTextField(
-                value = profile.secondaryEmergencyPhone,
-                onValueChange = { onProfileChange(profile.copy(secondaryEmergencyPhone = it)) },
-                label = "Secondary Phone (Optional)",
-                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Phone),
-                icon = Icons.Filled.Phone
+                label = "Crisis Phone 1",
+                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Phone)
             )
         }
 
-        Button(
-            onClick = onSave,
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(vertical = 16.dp)
-                .height(56.dp),
-            enabled = !uiState.isSaving,
-            shape = RoundedCornerShape(9999.dp), // Pill shape
-            colors = ButtonDefaults.buttonColors(
-                containerColor = MaterialTheme.colorScheme.primaryContainer,
-                contentColor = MaterialTheme.colorScheme.onPrimaryContainer
-            )
-        ) {
-            if (uiState.isSaving) {
-                CircularProgressIndicator(
-                    modifier = Modifier.size(24.dp),
-                    color = MaterialTheme.colorScheme.onPrimaryContainer,
-                    strokeWidth = 2.dp
-                )
-            } else {
-                Text(
-                    "Save Profile",
-                    style = MaterialTheme.typography.titleMedium,
-                    fontWeight = FontWeight.Bold
-                )
-            }
-        }
-        
-        Spacer(modifier = Modifier.height(32.dp))
+        Spacer(Modifier.height(40.dp))
     }
 }
 
 @Composable
-private fun ProfileSectionCard(
-    title: String,
-    content: @Composable ColumnScope.() -> Unit
-) {
-    Card(
-        shape = RoundedCornerShape(12.dp),
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer)
-    ) {
-        Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(16.dp),
-            verticalArrangement = Arrangement.spacedBy(16.dp)
-        ) {
-            Text(
-                text = title,
-                style = MaterialTheme.typography.titleMedium,
-                color = MaterialTheme.colorScheme.primary,
-                fontWeight = FontWeight.SemiBold
-            )
-            content()
-        }
-    }
-}
-
-@Composable
-private fun WheelGuardTextField(
+private fun ClinicalTextField(
     value: String,
     onValueChange: (String) -> Unit,
     label: String,
     modifier: Modifier = Modifier,
-    icon: ImageVector? = null,
-    singleLine: Boolean = true,
     minLines: Int = 1,
     keyboardOptions: KeyboardOptions = KeyboardOptions.Default
 ) {
-    OutlinedTextField(
+    TextField(
         value = value,
         onValueChange = onValueChange,
-        label = { Text(label, color = MaterialTheme.colorScheme.onSurfaceVariant) },
-        leadingIcon = icon?.let {
-            {
-                Icon(
-                    imageVector = it,
-                    contentDescription = null,
-                    tint = MaterialTheme.colorScheme.primary,
-                    modifier = Modifier.size(20.dp)
-                )
-            }
-        },
+        label = { Text(label.uppercase(), style = MaterialTheme.typography.labelSmall) },
         modifier = modifier.fillMaxWidth(),
-        singleLine = singleLine,
         minLines = minLines,
         keyboardOptions = keyboardOptions,
-        colors = OutlinedTextFieldDefaults.colors(
-            focusedContainerColor = MaterialTheme.colorScheme.surfaceContainerHighest,
-            unfocusedContainerColor = MaterialTheme.colorScheme.surfaceContainerHighest,
-            focusedBorderColor = MaterialTheme.colorScheme.primary,
-            unfocusedBorderColor = Color.Transparent,
-            focusedTextColor = MaterialTheme.colorScheme.onSurface,
-            unfocusedTextColor = MaterialTheme.colorScheme.onSurface
+        colors = TextFieldDefaults.colors(
+            focusedContainerColor = Color.Transparent,
+            unfocusedContainerColor = Color.Transparent,
+            focusedIndicatorColor = MaterialTheme.colorScheme.primary,
+            unfocusedIndicatorColor = MaterialTheme.colorScheme.outlineVariant
         ),
-        shape = RoundedCornerShape(8.dp)
+        textStyle = MaterialTheme.typography.bodyLarge.copy(fontWeight = FontWeight.Medium)
     )
 }

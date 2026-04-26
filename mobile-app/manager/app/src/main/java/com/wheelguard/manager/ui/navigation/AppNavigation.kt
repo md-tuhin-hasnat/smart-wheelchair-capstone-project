@@ -13,20 +13,26 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.navigation.NavDestination.Companion.hasRoute
 import androidx.navigation.NavGraph.Companion.findStartDestination
 import androidx.navigation.NavHostController
 import androidx.navigation.compose.*
+import com.wheelguard.manager.R
 import com.wheelguard.manager.ui.screen.DashboardScreen
 import com.wheelguard.manager.ui.screen.ProfileScreen
 import com.wheelguard.manager.ui.screen.SettingsScreen
-import com.wheelguard.manager.ui.theme.WheelGuardColors
+import com.wheelguard.manager.ui.screen.DevScreen
 
 data class BottomNavItem<T : Any>(
     val route: T,
     val label: String,
-    val selectedIcon: ImageVector,
-    val unselectedIcon: ImageVector
+    val iconRes: Int? = null,
+    val selectedIcon: ImageVector? = null,
+    val unselectedIcon: ImageVector? = null
 )
 
 @Composable
@@ -34,28 +40,26 @@ fun AppNavigation(modifier: Modifier = Modifier) {
     val navController = rememberNavController()
 
     val navItems = listOf(
-        BottomNavItem(Dashboard, "Dashboard", Icons.Filled.Dashboard, Icons.Outlined.Dashboard),
-        BottomNavItem(Profile, "Profile", Icons.Filled.Person, Icons.Outlined.Person),
-        BottomNavItem(Settings, "Settings", Icons.Filled.Settings, Icons.Outlined.Settings)
+        BottomNavItem(Dashboard, "MONITOR", iconRes = R.drawable.ic_medical_pulse),
+        BottomNavItem(Profile, "PATIENT", selectedIcon = Icons.Filled.Person, unselectedIcon = Icons.Outlined.Person),
+        BottomNavItem(Settings, "SYSTEM", selectedIcon = Icons.Filled.Settings, unselectedIcon = Icons.Outlined.Settings)
     )
 
     Scaffold(
         containerColor = MaterialTheme.colorScheme.background,
         bottomBar = {
-            WheelGuardBottomBar(navController = navController, items = navItems)
+            ChairAidBottomBar(navController = navController, items = navItems)
         }
     ) { innerPadding ->
         AppNavHost(
             navController = navController,
-            // Only consume bottom padding here. Each child screen uses its own
-            // Scaffold/TopAppBar which already handles the top (status-bar) inset.
             modifier = Modifier.padding(bottom = innerPadding.calculateBottomPadding())
         )
     }
 }
 
 @Composable
-private fun WheelGuardBottomBar(
+private fun ChairAidBottomBar(
     navController: NavHostController,
     items: List<BottomNavItem<out Any>>
 ) {
@@ -63,20 +67,36 @@ private fun WheelGuardBottomBar(
     val currentDestination = navBackStackEntry?.destination
 
     NavigationBar(
-        containerColor = MaterialTheme.colorScheme.surfaceContainer,
-        contentColor = MaterialTheme.colorScheme.onSurface
+        containerColor = MaterialTheme.colorScheme.surface,
+        contentColor = MaterialTheme.colorScheme.onSurface,
+        tonalElevation = 0.dp // Minimalist/Clinical look
     ) {
         items.forEach { item ->
             val selected = currentDestination?.hasRoute(item.route::class) == true
 
             NavigationBarItem(
                 icon = {
-                    Icon(
-                        imageVector = if (selected) item.selectedIcon else item.unselectedIcon,
-                        contentDescription = item.label
-                    )
+                    if (item.iconRes != null) {
+                        Icon(
+                            painter = painterResource(id = item.iconRes),
+                            contentDescription = item.label,
+                            modifier = Modifier.padding(bottom = 2.dp)
+                        )
+                    } else {
+                        Icon(
+                            imageVector = if (selected) item.selectedIcon!! else item.unselectedIcon!!,
+                            contentDescription = item.label
+                        )
+                    }
                 },
-                label = { Text(item.label) },
+                label = { 
+                    Text(
+                        item.label, 
+                        style = MaterialTheme.typography.labelSmall,
+                        fontWeight = if (selected) FontWeight.Black else FontWeight.Medium,
+                        letterSpacing = 1.sp
+                    ) 
+                },
                 selected = selected,
                 onClick = {
                     navController.navigate(item.route) {
@@ -90,9 +110,9 @@ private fun WheelGuardBottomBar(
                 colors = NavigationBarItemDefaults.colors(
                     selectedIconColor = MaterialTheme.colorScheme.primary,
                     selectedTextColor = MaterialTheme.colorScheme.primary,
-                    unselectedIconColor = MaterialTheme.colorScheme.onSurfaceVariant,
-                    unselectedTextColor = MaterialTheme.colorScheme.onSurfaceVariant,
-                    indicatorColor = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.5f)
+                    unselectedIconColor = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.6f),
+                    unselectedTextColor = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.6f),
+                    indicatorColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.08f)
                 )
             )
         }
@@ -116,7 +136,14 @@ private fun AppNavHost(
             ProfileScreen()
         }
         composable<Settings> {
-            SettingsScreen()
+            SettingsScreen(
+                onNavigateToDev = { navController.navigate(Dev) }
+            )
+        }
+        composable<Dev> {
+            DevScreen(
+                onNavigateBack = { navController.popBackStack() }
+            )
         }
     }
 }

@@ -10,3 +10,6 @@ object Profile
 
 @Serializable
 object Settings
+
+@Serializable
+object Dev

@@ -31,7 +31,7 @@ class MonitoringService : Service() {
         const val NOTIFICATION_ID = 1001
         const val CHANNEL_ID_MONITORING = "monitoring_channel"
         const val CHANNEL_ID_ALERT = "alert_channel"
-        const val ACTION_STOP = "com.wheelguard.manager.STOP_SERVICE"
+        const val ACTION_STOP = "com.chairaid.manager.STOP_SERVICE"
 
         // Health thresholds
         const val HR_LOW = 40
@@ -259,7 +259,7 @@ class MonitoringService : Service() {
         val powerManager = getSystemService(Context.POWER_SERVICE) as PowerManager
         wakeLock = powerManager.newWakeLock(
             PowerManager.PARTIAL_WAKE_LOCK,
-            "WheelGuard::MonitoringWakeLock"
+            "ChairAid::MonitoringWakeLock"
         ).apply {
             acquire()
         }

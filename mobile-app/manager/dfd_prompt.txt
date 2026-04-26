@@ -1,0 +1,31 @@
+Create a formal Data Flow Diagram (DFD Level 1) for an Android application named "WheelGuard Manager". The DFD should follow standard Gane & Sarson or Yourdon conventions (specify which one you are using). 
+
+Here are the exact requirements, entities, processes, and data stores present in the system architecture:
+
+### 1. External Entities (Sources/Sinks)
+*   **Smart Wheelchair Hardware/Sensors**: The source of the raw telemetry.
+*   **Caregiver / Emergency Contacts**: The end recipient of alerts and emergency notifications.
+
+### 2. Processes
+Please represent exactly these four main processes:
+*   **1.0 Data Monitoring Service**: An Android background service (`MonitoringService`). Takes raw BLE sensor feeds, synchronizes to the App lifecycle (via `BootReceiver`), filters the signals, and sends updates to the Machine Learning pipeline.
+*   **2.0 Signal Processing & Fall Detection**: The ML inference module (`FallDetectionModel`). Interprets the filtered signals against baseline profiles dynamically to identify anomalous physical events, like wheelchair crashes or falls.
+*   **3.0 Emergency Alert System**: The user interface and notification logic (`EmergencyActions`, `AlertActivity`). Receives critical events from Process 2.0, calculates the required response severity (`AlertType`), and dispatches calls/SMS.
+*   **4.0 Account & Profile Management**: A UI flow managing patient settings, tracking emergency bounds, and general UI/Theme preferences (`MainActivity`).
+
+### 3. Data Stores
+*   **D1 App Database**: A local Room SQLite database (`AppDatabase`, `PatientProfileDao`). Stores persistent `PatientProfile` configurations and health histories.
+*   **D2 Preferences Store**: Local key-value/DataStore storage holding UI settings (`ThemePreferences`).
+
+### 4. Required Data Flows (Arrows & Labels)
+Please connect the elements above with exactly these data flows:
+*   **From "Smart Wheelchair" to Process 1.0**: Raw Sensor Data (Accelerometer/Gyroscope metrics).
+*   **From Process 1.0 to D2**: Reads App Theme / Tracking settings.
+*   **From Process 1.0 to Process 2.0**: Filtered & Synchronized Sensor Data Streams.
+*   **From Process 2.0 to D1**: Logs tracking history & health metric baselines.
+*   **From Process 2.0 to Process 3.0**: Triggers "Critical Event" or "Anomaly Detected" signals.
+*   **From D1 to Process 3.0**: Reads emergency contacts and severity escalation limits for the given patient profile.
+*   **From Process 3.0 to "Caregiver"**: Distributes outgoing SMS/Phone Emergency Notifications.
+*   **From D1 to Process 4.0 (and vice versa)**: Writes and fetches User configurations via `PatientRepository`.
+
+Please output the result visually using Mermaid.js syntax using standard DFD shapes where possible (or describe the graphical layout perfectly). Make sure the final chart looks clean and visually separates internal App logic from External physical actors.
