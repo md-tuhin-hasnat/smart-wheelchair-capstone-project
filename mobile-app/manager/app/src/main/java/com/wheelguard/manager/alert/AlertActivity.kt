@@ -7,7 +7,7 @@ import android.content.Context
 import android.content.pm.PackageManager
 import android.location.Location
 import android.media.AudioAttributes
-import android.media.RingtoneManager
+import android.media.MediaPlayer
 import android.os.*
 import android.view.WindowManager
 import androidx.activity.ComponentActivity
@@ -50,6 +50,7 @@ class AlertActivity : ComponentActivity() {
 
     private var countdownJob: Job? = null
     private var vibrator: Vibrator? = null
+    private var mediaPlayer: MediaPlayer? = null
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -228,19 +229,36 @@ class AlertActivity : ComponentActivity() {
         val pattern = longArrayOf(0, 1000, 500, 1000, 500, 1000)
         vibrator?.vibrate(VibrationEffect.createWaveform(pattern, 0))
 
-        // Play alarm sound
+        // Play custom alert.mp3 from assets, looping until stopped
         try {
-            val alarmUri = RingtoneManager.getDefaultUri(RingtoneManager.TYPE_ALARM)
-                ?: RingtoneManager.getDefaultUri(RingtoneManager.TYPE_RINGTONE)
-            val ringtone = RingtoneManager.getRingtone(this, alarmUri)
-            ringtone?.play()
+            val afd = assets.openFd("alert.mp3")
+            mediaPlayer = MediaPlayer().apply {
+                setAudioAttributes(
+                    AudioAttributes.Builder()
+                        .setUsage(AudioAttributes.USAGE_ALARM)
+                        .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION)
+                        .build()
+                )
+                setDataSource(afd.fileDescriptor, afd.startOffset, afd.length)
+                afd.close()
+                isLooping = true
+                prepare()
+                start()
+            }
         } catch (e: Exception) {
-            // Silently handle
+            // Silently handle — alert still has vibration
         }
     }
 
     private fun stopAlarm() {
         vibrator?.cancel()
+        vibrator = null
+
+        mediaPlayer?.let {
+            if (it.isPlaying) it.stop()
+            it.release()
+        }
+        mediaPlayer = null
     }
 
     override fun onDestroy() {

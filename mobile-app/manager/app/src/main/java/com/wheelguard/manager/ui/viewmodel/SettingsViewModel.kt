@@ -77,11 +77,25 @@ class SettingsViewModel @Inject constructor(
     }
 
     fun tare() {
-        bluetoothManager.sendCommand("TARE")
+        viewModelScope.launch {
+            val sent = bluetoothManager.sendCommand("TARE")
+            if (!sent) {
+                _uiState.update { it.copy(statusMessage = "⚠ Not connected — connect to device first") }
+            }
+        }
     }
 
     fun calibrate(weightGrams: Float) {
-        bluetoothManager.sendCommand("CAL:$weightGrams")
+        if (weightGrams <= 0f) {
+            _uiState.update { it.copy(statusMessage = "⚠ Enter a valid weight greater than 0") }
+            return
+        }
+        viewModelScope.launch {
+            val sent = bluetoothManager.sendCommand("CAL:$weightGrams")
+            if (!sent) {
+                _uiState.update { it.copy(statusMessage = "⚠ Not connected — connect to device first") }
+            }
+        }
     }
 
     fun consumeStatusMessage() {

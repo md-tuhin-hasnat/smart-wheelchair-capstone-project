@@ -1,25 +1,23 @@
 package com.wheelguard.manager.ui.screen
 
-import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.ArrowBack
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.outlined.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import com.wheelguard.manager.ui.theme.ChairAidColors
 import com.wheelguard.manager.ui.viewmodel.DevLogEntry
 import com.wheelguard.manager.ui.viewmodel.DevViewModel
 import com.wheelguard.manager.ui.viewmodel.LogCategory
@@ -36,10 +34,19 @@ fun DevScreen(
     Scaffold(
         topBar = {
             TopAppBar(
-                title = { Text("Developer Logs", fontWeight = FontWeight.Bold) },
+                title = {
+                    Column {
+                        Text("Diagnostics", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
+                        Text(
+                            "Live ESP32 telemetry stream",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                },
                 navigationIcon = {
                     IconButton(onClick = onNavigateBack) {
-                        Icon(Icons.Default.ArrowBack, contentDescription = "Back")
+                        Icon(Icons.AutoMirrored.Filled.ArrowBack, "Back")
                     }
                 },
                 colors = TopAppBarDefaults.topAppBarColors(
@@ -49,45 +56,32 @@ fun DevScreen(
         },
         containerColor = MaterialTheme.colorScheme.background
     ) { innerPadding ->
-        Column(
-            modifier = modifier
-                .fillMaxSize()
-                .padding(innerPadding)
-                .padding(horizontal = 16.dp)
-        ) {
-            Text(
-                "Real-Time Telemetry",
-                style = MaterialTheme.typography.titleMedium,
-                fontWeight = FontWeight.SemiBold,
-                color = MaterialTheme.colorScheme.primary
-            )
-            Spacer(modifier = Modifier.height(6.dp))
-            Text(
-                "Showing the last 20 incoming ESP32 packets parsed for readability.",
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
-            )
-            Spacer(modifier = Modifier.height(16.dp))
-
-            if (uiState.payloads.isEmpty()) {
-                Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+        if (uiState.payloads.isEmpty()) {
+            Box(
+                modifier = modifier.fillMaxSize().padding(innerPadding),
+                contentAlignment = Alignment.Center
+            ) {
+                Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                    Icon(
+                        Icons.Outlined.Sensors, null,
+                        tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.4f),
+                        modifier = Modifier.size(48.dp)
+                    )
                     Text(
-                        "Listening for Bluetooth Payloads...",
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        style = MaterialTheme.typography.labelLarge
+                        "Waiting for Bluetooth data…",
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                 }
-            } else {
-                LazyColumn(
-                    verticalArrangement = Arrangement.spacedBy(10.dp),
-                    modifier = Modifier.fillMaxSize()
-                ) {
-                    items(uiState.payloads, key = { it.id }) { log ->
-                        DevLogCard(log)
-                    }
-                    item {
-                        Spacer(modifier = Modifier.height(30.dp))
-                    }
+            }
+        } else {
+            LazyColumn(
+                modifier = modifier.fillMaxSize().padding(innerPadding).padding(horizontal = 20.dp),
+                verticalArrangement = Arrangement.spacedBy(10.dp),
+                contentPadding = PaddingValues(top = 8.dp, bottom = 40.dp)
+            ) {
+                items(uiState.payloads, key = { it.id }) { log ->
+                    LogCard(log)
                 }
             }
         }
@@ -95,64 +89,64 @@ fun DevScreen(
 }
 
 @Composable
-private fun DevLogCard(log: DevLogEntry) {
-    val cardColor = when (log.category) {
-        LogCategory.ALERT -> MaterialTheme.colorScheme.errorContainer
-        LogCategory.STATUS -> MaterialTheme.colorScheme.primaryContainer
-        LogCategory.BLOCK -> MaterialTheme.colorScheme.surfaceContainer
-        LogCategory.UNKNOWN -> MaterialTheme.colorScheme.surfaceVariant
+private fun LogCard(log: DevLogEntry) {
+    val (containerColor, contentColor, icon) = when (log.category) {
+        LogCategory.ALERT -> Triple(
+            MaterialTheme.colorScheme.errorContainer,
+            MaterialTheme.colorScheme.onErrorContainer,
+            Icons.Outlined.Warning
+        )
+        LogCategory.STATUS -> Triple(
+            MaterialTheme.colorScheme.primaryContainer,
+            MaterialTheme.colorScheme.onPrimaryContainer,
+            Icons.Outlined.Info
+        )
+        LogCategory.BLOCK -> Triple(
+            MaterialTheme.colorScheme.surfaceContainerLow,
+            MaterialTheme.colorScheme.onSurface,
+            Icons.Outlined.DataArray
+        )
+        LogCategory.UNKNOWN -> Triple(
+            MaterialTheme.colorScheme.surfaceContainerLow,
+            MaterialTheme.colorScheme.onSurfaceVariant,
+            Icons.Outlined.QuestionMark
+        )
     }
 
-    val textColor = when (log.category) {
-        LogCategory.ALERT -> MaterialTheme.colorScheme.onErrorContainer
-        LogCategory.STATUS -> MaterialTheme.colorScheme.onPrimaryContainer
-        LogCategory.BLOCK -> MaterialTheme.colorScheme.onSurface
-        LogCategory.UNKNOWN -> MaterialTheme.colorScheme.onSurfaceVariant
-    }
-
-    Card(
-        shape = RoundedCornerShape(12.dp),
-        colors = CardDefaults.cardColors(containerColor = cardColor),
+    Surface(
+        shape = RoundedCornerShape(16.dp),
+        color = containerColor,
         modifier = Modifier.fillMaxWidth()
     ) {
-        Column(modifier = Modifier.padding(14.dp)) {
+        Column(modifier = Modifier.padding(16.dp)) {
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                Text(
-                    text = log.title,
-                    fontWeight = FontWeight.Bold,
-                    color = textColor,
-                    style = MaterialTheme.typography.titleSmall
-                )
-                Surface(
-                    shape = RoundedCornerShape(4.dp),
-                    color = MaterialTheme.colorScheme.background.copy(alpha = 0.5f)
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
-                    Text(
-                        text = log.timestamp,
-                        fontFamily = FontFamily.Monospace,
-                        fontSize = 10.sp,
-                        color = textColor,
-                        modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
-                    )
+                    Icon(icon, null, tint = contentColor.copy(alpha = 0.7f), modifier = Modifier.size(18.dp))
+                    Text(log.title, fontWeight = FontWeight.SemiBold, color = contentColor, style = MaterialTheme.typography.titleSmall)
                 }
+                Text(
+                    log.timestamp,
+                    fontFamily = FontFamily.Monospace,
+                    fontSize = 10.sp,
+                    color = contentColor.copy(alpha = 0.6f)
+                )
             }
-            Spacer(modifier = Modifier.height(6.dp))
-            Text(
-                text = log.subtitle,
-                style = MaterialTheme.typography.bodyMedium,
-                color = textColor.copy(alpha = 0.9f)
-            )
-            Spacer(modifier = Modifier.height(8.dp))
+            Spacer(Modifier.height(8.dp))
+            Text(log.subtitle, style = MaterialTheme.typography.bodyMedium, color = contentColor.copy(alpha = 0.85f))
+            Spacer(Modifier.height(6.dp))
             Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
                 Text(
-                    text = "${log.rawPayloadSize} Bytes",
+                    "${log.rawPayloadSize} bytes",
                     style = MaterialTheme.typography.labelSmall,
-                    color = textColor.copy(alpha = 0.7f),
-                    fontWeight = FontWeight.Bold
+                    color = contentColor.copy(alpha = 0.5f),
+                    fontWeight = FontWeight.Medium
                 )
             }
         }

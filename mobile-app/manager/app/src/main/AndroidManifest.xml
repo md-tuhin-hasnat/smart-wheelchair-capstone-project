@@ -69,7 +69,7 @@
         <!-- Alert Activity - Shows over lock screen -->
         <activity
             android:name=".alert.AlertActivity"
-            android:exported="false"
+            android:exported="true"
             android:excludeFromRecents="true"
             android:launchMode="singleInstance"
             android:showOnLockScreen="true"

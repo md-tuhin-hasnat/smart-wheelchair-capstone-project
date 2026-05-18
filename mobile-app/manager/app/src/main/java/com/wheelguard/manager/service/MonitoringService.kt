@@ -38,6 +38,10 @@ class MonitoringService : Service() {
         const val HR_HIGH = 150
         const val SPO2_LOW = 90
 
+        // Weight-based fall detection thresholds
+        const val WEIGHT_FALL_THRESHOLD = 3000f  // grams
+        const val WEIGHT_FALL_CONSECUTIVE_COUNT = 10  // consecutive timesteps below threshold
+
         fun startService(context: Context) {
             try {
                 val intent = Intent(context, MonitoringService::class.java)
@@ -79,6 +83,11 @@ class MonitoringService : Service() {
 
     private var isVoluntarilyStopped = false
 
+    /** Counter for consecutive weight readings below WEIGHT_FALL_THRESHOLD */
+    private var consecutiveLowWeightCount = 0
+    /** Flag to prevent repeated fall alerts until weight recovers above threshold */
+    private var weightFallAlertFired = false
+
     override fun onCreate() {
         super.onCreate()
         Log.d(TAG, "MonitoringService created")
@@ -118,12 +127,10 @@ class MonitoringService : Service() {
             bluetoothManager.sensorData.collect { sensorData ->
                 _latestSensorData.update { sensorData }
 
-                // Run TFLite fall detection
-                val fallDetected = fallDetectionModel.addDataAndPredict(sensorData)
-                if (fallDetected) {
-                    Log.w(TAG, "⚠️ FALL DETECTED!")
-                    triggerAlert(AlertType.FallDetected())
-                }
+                // ── Weight-based fall detection ──────────────────────────────
+                // If weight drops below 3000g for 10 consecutive readings,
+                // the person has likely fallen off the wheelchair.
+                checkWeightFallDetection(sensorData)
 
                 // Check health thresholds
                 checkHealthThresholds(sensorData)
@@ -135,6 +142,35 @@ class MonitoringService : Service() {
                 Log.w(TAG, "🚨 PANIC BUTTON ACTIVATED. Triggering Alert!")
                 triggerAlert(AlertType.PanicAlert())
             }
+        }
+    }
+
+    /**
+     * Weight-based fall detection.
+     * If the weight reading stays below [WEIGHT_FALL_THRESHOLD] (3000g) for
+     * [WEIGHT_FALL_CONSECUTIVE_COUNT] (10) consecutive sensor readings, a
+     * fall alert is triggered.
+     *
+     * Once fired, no repeat alert is sent until the weight recovers above the
+     * threshold — at which point the counter and flag reset.
+     */
+    private fun checkWeightFallDetection(data: SensorData) {
+        if (data.weight < WEIGHT_FALL_THRESHOLD) {
+            consecutiveLowWeightCount++
+            Log.d(TAG, "Low weight detected: ${data.weight}g (${consecutiveLowWeightCount}/$WEIGHT_FALL_CONSECUTIVE_COUNT)")
+
+            if (consecutiveLowWeightCount >= WEIGHT_FALL_CONSECUTIVE_COUNT && !weightFallAlertFired) {
+                Log.w(TAG, "⚠️ FALL DETECTED! Weight below ${WEIGHT_FALL_THRESHOLD}g for $WEIGHT_FALL_CONSECUTIVE_COUNT consecutive readings.")
+                weightFallAlertFired = true
+                triggerAlert(AlertType.FallDetected())
+            }
+        } else {
+            // Weight is back above threshold — reset
+            if (consecutiveLowWeightCount > 0) {
+                Log.d(TAG, "Weight recovered to ${data.weight}g — resetting fall counter.")
+            }
+            consecutiveLowWeightCount = 0
+            weightFallAlertFired = false
         }
     }
 

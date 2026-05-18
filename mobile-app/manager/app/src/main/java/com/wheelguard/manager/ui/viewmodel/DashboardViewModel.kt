@@ -8,6 +8,7 @@ import com.wheelguard.manager.data.model.SensorData
 import com.wheelguard.manager.service.MonitoringService
 import com.wheelguard.manager.service.ServiceStateTracker
 import dagger.hilt.android.lifecycle.HiltViewModel
+import kotlinx.coroutines.*
 import kotlinx.coroutines.flow.*
 import javax.inject.Inject
 
@@ -64,6 +65,17 @@ class DashboardViewModel @Inject constructor(
                 _uiState.update { it.copy(isMonitoring = isActive) }
             }
             .launchIn(viewModelScope)
+
+        // Start/stop monitoring when ESP32 toggle button (double-press) fires
+        bluetoothManager.sensingToggle
+            .onEach { sensingActive ->
+                if (sensingActive) {
+                    MonitoringService.startService(getApplication())
+                } else {
+                    MonitoringService.stopService(getApplication())
+                }
+            }
+            .launchIn(viewModelScope)
     }
 
     fun consumeStatusMessage() {
@@ -78,11 +90,26 @@ class DashboardViewModel @Inject constructor(
         MonitoringService.stopService(getApplication())
     }
 
+    fun reconnectBluetooth() {
+        bluetoothManager.reconnectLastDevice()
+        _uiState.update { it.copy(statusMessage = "Connecting to last device…") }
+    }
+
     fun tare() {
-        bluetoothManager.sendCommand("TARE")
+        viewModelScope.launch {
+            val sent = bluetoothManager.sendCommand("TARE")
+            if (!sent) {
+                _uiState.update { it.copy(statusMessage = "⚠ Not connected — connect to device first") }
+            }
+        }
     }
 
     fun calibrate(weightGrams: Float) {
-        bluetoothManager.sendCommand("CAL:$weightGrams")
+        viewModelScope.launch {
+            val sent = bluetoothManager.sendCommand("CAL:$weightGrams")
+            if (!sent) {
+                _uiState.update { it.copy(statusMessage = "⚠ Not connected — connect to device first") }
+            }
+        }
     }
 }

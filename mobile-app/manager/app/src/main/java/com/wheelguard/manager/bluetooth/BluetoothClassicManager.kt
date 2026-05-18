@@ -49,6 +49,10 @@ class BluetoothClassicManager @Inject constructor(
     private val _statusMessages = MutableSharedFlow<String>(extraBufferCapacity = 4)
     val statusMessages: SharedFlow<String> = _statusMessages.asSharedFlow()
 
+    /** Emits true when ESP32 starts sensing (double-press ON), false when stopped (double-press OFF) */
+    private val _sensingToggle = MutableSharedFlow<Boolean>(extraBufferCapacity = 1)
+    val sensingToggle: SharedFlow<Boolean> = _sensingToggle.asSharedFlow()
+
     private val _rawPayloads = MutableSharedFlow<String>(replay = 5, extraBufferCapacity = 10)
     val rawPayloads: SharedFlow<String> = _rawPayloads.asSharedFlow()
 
@@ -225,10 +229,17 @@ class BluetoothClassicManager @Inject constructor(
                 "STATUS" -> {
                     val status = json.optString("val")
                     val message = when (status) {
-                        "TARED"      -> "✓ Scale zeroed (tared) successfully"
-                        "CALIBRATED" -> "✓ Calibrated! Factor: ${json.optString("factor")}"
-                        "CAL_INVALID"-> "⚠ Invalid weight entered for calibration"
-                        else         -> "ESP32: $status"
+                        "TARED"           -> "✓ Scale zeroed (tared) successfully"
+                        "CALIBRATED"      -> "✓ Calibrated! Factor: ${json.optString("factor")}"
+                        "CAL_INVALID"     -> "⚠ Invalid weight entered for calibration"
+                        "SENSING_STARTED" -> "▶ Sensor data collection started"
+                        "SENSING_STOPPED" -> "⏹ Sensor data collection stopped"
+                        else              -> "ESP32: $status"
+                    }
+                    // Emit sensing toggle events for the monitoring service
+                    when (status) {
+                        "SENSING_STARTED" -> _sensingToggle.tryEmit(true)
+                        "SENSING_STOPPED" -> _sensingToggle.tryEmit(false)
                     }
                     Log.d(TAG, "ESP32 Status: $status")
                     _statusMessages.tryEmit(message)
@@ -240,21 +251,23 @@ class BluetoothClassicManager @Inject constructor(
         }
     }
 
-    fun sendCommand(command: String) {
+    suspend fun sendCommand(command: String): Boolean {
         val socket = bluetoothSocket
         if (socket?.isConnected != true) {
             Log.e(TAG, "Cannot send command: Socket not connected")
-            return
+            return false
         }
         
-        scope.launch {
+        return withContext(Dispatchers.IO) {
             try {
                 val outputStream = socket.outputStream
                 outputStream.write((command + "\n").toByteArray())
                 outputStream.flush()
                 Log.d(TAG, "Command sent: $command")
+                true
             } catch (e: IOException) {
                 Log.e(TAG, "Failed to send command", e)
+                false
             }
         }
     }
